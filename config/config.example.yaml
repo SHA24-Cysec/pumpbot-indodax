@@ -1,0 +1,108 @@
+data_dir: data
+paper_initial_equity_idr: 10000000.0
+
+exchange:
+  public_base_url: https://indodax.com
+  v2_base_url: https://api.indodax.com
+  request_timeout_sec: 10.0
+  recv_window_ms: 5000
+  public_v1_rpm: 150
+  public_v2_rpm: 240
+  private_v2_rpm: 240
+  create_order_rps_per_pair: 10
+  cancel_order_rps: 20
+  max_retries: 3
+  retry_base_delay_sec: 0.5
+  retry_max_delay_sec: 8.0
+  stale_data_max_age_sec: 15.0
+  pair_refresh_interval_sec: 300.0
+  use_native_stop_limit: false
+
+fee_config:
+  buy_maker_service_fee_rate: 0.001
+  buy_taker_service_fee_rate: 0.002
+  sell_maker_service_fee_rate: 0.001
+  sell_taker_service_fee_rate: 0.002
+  buy_tax_rate: 0.0
+  sell_tax_rate: 0.0021
+  cfx_fee_rate: 0.000111
+  be_slippage_buffer_rate: 0.0005
+  assume_sl_exit_taker: true
+
+scanner:
+  scan_interval_sec: 5.0
+  signal_basis: "24h"
+  min_24h_change_pct: 3.0
+  entry_retry_cooldown_sec: 60.0
+  lookback_minutes: 5
+  volume_lookback_candles: 20
+  weights:
+    volume_spike: 0.40
+    price_change_pct: 0.35
+    price_acceleration: 0.25
+  min_pump_score: 40.0
+  min_24h_volume_idr: 150000000.0
+  max_spread_pct: 0.012
+  min_orderbook_depth_multiplier: 1.5
+  orderbook_depth_levels: 5
+  anti_fomo_mode: "off"
+  max_atr_above_mean: 3.0
+  retest_pullback_atr: 0.5
+  retest_max_wait_sec: 120.0
+  cooldown_after_sl_sec: 900.0
+  whitelist: []
+  blacklist:
+    - USDTIDR
+    - USDCIDR
+    - USATIDR
+    - IDKIDR
+    - TUSDIDR
+
+strategy:
+  candle_timeframe: "15"
+  atr_period: 14
+  sl_atr_multiplier: 1.5
+  tp_atr_multiplier: 3.0
+  min_net_rr: 1.1
+  risk_pct_per_trade: 1.0
+  high_risk_warning_pct: 5.0
+  min_order_idr_override: 25000.0
+
+execution:
+  entry_bid_offset_ticks: 1
+  use_post_only: true
+  entry_fill_timeout_sec: 15.0
+  max_entry_reprices: 3
+  chase_guard_atr_multiplier: 1.5
+  sl_exit_strategy: aggressive_limit
+  sl_limit_slippage_ticks: 3
+  max_exit_slippage_pct: 0.02
+  exit_retry_attempts: 3
+  exit_retry_delay_sec: 1.0
+  partial_tp:
+    enabled: false
+    trigger_r: 1.5
+    close_pct: 50.0
+  time_stop:
+    enabled: true
+    max_minutes: 60.0
+    min_gain_pct: 0.3
+  circuit_breaker:
+    enabled: true
+    max_daily_loss_pct: 5.0
+    max_concurrent_positions: 5
+
+storage:
+  log_max_bytes: 10485760
+  log_backup_count: 5
+  equity_snapshot_interval_sec: 60.0
+
+recorder:
+  enabled: false
+  interval_sec: 5.0
+  max_file_mb: 50
+
+ui:
+  refresh_hz: 2.0
+  max_events_shown: 15
+  max_pumps_shown: 12
