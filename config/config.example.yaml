@@ -1,56 +1,101 @@
+# Root folder data bot (relatif terhadap root repo); berisi db, log, dan rekaman per mode.
 data_dir: data
+# Modal awal simulasi PAPER dalam IDR (hanya dipakai mode paper, tidak menyentuh dana nyata).
 paper_initial_equity_idr: 10000000.0
 
 exchange:
+  # Endpoint publik V1; wajib https dan host harus *.indodax.com (selain itu config ditolak).
   public_base_url: https://indodax.com
+  # Endpoint V2 untuk ticker, depth, dan order privat; wajib https, host harus *.indodax.com.
   v2_base_url: https://api.indodax.com
   request_timeout_sec: 10.0
+  # Masa berlaku tanda tangan request privat (ms, 1000-60000); terlalu kecil memicu error -1021.
   recv_window_ms: 5000
+  # Batas request publik V1 per menit (1-180); terlalu tinggi berisiko rate-limit sementara.
   public_v1_rpm: 150
+  # Batas request publik V2 per menit (1-300); menurunkan ini memperlambat siklus scan.
   public_v2_rpm: 240
+  # PERHATIAN: batas request privat per menit (1-300); terlalu tinggi bisa diblokir bursa.
   private_v2_rpm: 240
+  # PERHATIAN: batas create order per pair per detik (1-20); terlalu tinggi kena rate-limit.
   create_order_rps_per_pair: 10
+  # PERHATIAN: batas cancel order per detik (1-30); dibutuhkan tinggi saat exit mendesak.
   cancel_order_rps: 20
+  # Jumlah ulang untuk error sementara (timeout/5xx/429), 0-10; terlalu tinggi memperlambat exit.
   max_retries: 3
+  # Jeda dasar backoff eksponensial (detik, 0.1-10); harus <= retry_max_delay_sec.
   retry_base_delay_sec: 0.5
+  # Batas atas jeda backoff (detik, maks 60); harus >= retry_base_delay_sec.
   retry_max_delay_sec: 8.0
+  # PERHATIAN: umur data pasar maksimum (detik, 1-300); lebih tua dari ini, entry dihentikan.
   stale_data_max_age_sec: 15.0
+  # Interval refresh daftar pair + tick size dari bursa (detik, 30-3600).
   pair_refresh_interval_sec: 300.0
+  # Harus tetap false: API V2 tidak mendukung STOP_LIMIT (error -1130), true ditolak validator.
   use_native_stop_limit: false
 
 fee_config:
+  # Semua angka di bawah adalah FRAKSI nilai transaksi (0.001 = 0.1%), bukan persen.
+  # PERHATIAN: fee layanan beli maker; salah isi membuat net RR & harga break-even keliru.
   buy_maker_service_fee_rate: 0.001
+  # PERHATIAN: fee layanan beli taker (dipakai saat use_post_only=false), biasanya 2x maker.
   buy_taker_service_fee_rate: 0.002
+  # PERHATIAN: fee layanan jual maker.
   sell_maker_service_fee_rate: 0.001
+  # PERHATIAN: fee layanan jual taker; dipakai untuk TP dan exit pasar.
   sell_taker_service_fee_rate: 0.002
+  # Pajak beli (fraksi); di pasar IDR umumnya 0.
   buy_tax_rate: 0.0
+  # PERHATIAN: pajak jual (fraksi, 0.0021 = 0.21%); memotong PnL dan menaikkan break-even.
   sell_tax_rate: 0.0021
+  # PERHATIAN: biaya bursa/CFX (fraksi) yang dikenakan di sisi beli dan jual.
   cfx_fee_rate: 0.000111
+  # Buffer slippage tambahan (fraksi) saat hitung break-even agar tidak BE terlalu dini.
   be_slippage_buffer_rate: 0.0005
+  # true = exit SL diasumsikan kena fee taker; false = maker (net RR jadi lebih optimis/berisiko).
   assume_sl_exit_taker: true
 
 scanner:
+  # PERHATIAN: interval siklus scan (detik, 1-300); kecil = responsif tapi banyak request API.
   scan_interval_sec: 5.0
+  # Pilihan: "24h" (70% kenaikan 24 jam + 30% volume spike) atau "short_term" (pakai bobot weights).
   signal_basis: "24h"
+  # Ambang kenaikan 24 jam (%) agar pair dianggap pumping; hanya berlaku untuk signal_basis "24h".
   min_24h_change_pct: 3.0
+  # PERHATIAN: jeda (detik) pair boleh dicoba entry lagi setelah gagal; 0 = tanpa jeda.
   entry_retry_cooldown_sec: 60.0
+  # Jendela kenaikan harga jangka pendek (menit, 1-240); juga jadi label kolom dashboard.
   lookback_minutes: 5
+  # Jumlah candle baseline pembanding volume spike (3-500); kecil = rata-rata lebih sensitif.
   volume_lookback_candles: 20
+  # Bobot skor hanya dipakai saat signal_basis = "short_term"; dinormalisasi dari total ketiganya.
   weights:
     volume_spike: 0.40
     price_change_pct: 0.35
     price_acceleration: 0.25
+  # Ambang skor pump minimum (0-100); lebih tinggi = lebih selektif, entry lebih sedikit.
   min_pump_score: 40.0
+  # PERHATIAN: minimal volume 24 jam dalam IDR (150 juta); menyaring pair yang tidak likuid.
   min_24h_volume_idr: 150000000.0
+  # Spread maksimum sebagai fraksi (0.012 = 1.2%); lebih kecil = lebih ketat, slippage menurun.
   max_spread_pct: 0.012
+  # Kedalaman bid/ask minimal = notional posisi x faktor ini; besar = aman, kandidat berkurang.
   min_orderbook_depth_multiplier: 1.5
+  # Jumlah level orderbook yang dijumlahkan saat uji kedalaman (1-50).
   orderbook_depth_levels: 5
+  # Pilihan: "off" | "reject" (tolak jika harga terlalu tinggi) | "retest" (tunggu pullback dulu).
   anti_fomo_mode: "off"
+  # Batas "terlalu tinggi" dalam kelipatan ATR di atas harga rata-rata; dipakai anti_fomo & retest.
   max_atr_above_mean: 3.0
+  # Pada mode retest: jarak pullback dari puncak (kelipatan ATR) yang memicu entry.
   retest_pullback_atr: 0.5
+  # PERHATIAN: batas waktu (detik, 5-1800) menunggu retest sebelum setup dibatalkan.
   retest_max_wait_sec: 120.0
+  # PERHATIAN: jeda (detik) pair dilarang di-entry lagi setelah kena stop loss (0-86400).
   cooldown_after_sl_sec: 900.0
+  # Daftar putih pair format XXXIDR; kosong = semua pair IDR, terisi = hanya pair tersebut.
   whitelist: []
+  # Pair yang selalu dilewati; tidak boleh beririsan dengan whitelist (config jadi invalid).
   blacklist:
     - USDTIDR
     - USDCIDR
@@ -59,50 +104,85 @@ scanner:
     - TUSDIDR
 
 strategy:
+  # Pilihan: "1","15","30","60","240","1D","3D","1W"; basis ATR & skor; besar = sinyal lambat.
   candle_timeframe: "15"
   atr_period: 14
+  # PERHATIAN: jarak stop loss = kelipatan ATR dari entry; kecil = posisi cepat kena SL.
   sl_atr_multiplier: 1.5
+  # PERHATIAN: jarak take profit = kelipatan ATR dari entry.
   tp_atr_multiplier: 3.0
+  # PERHATIAN: RR bersih minimum setelah fee, pajak, dan spread; di bawah ini trade ditolak.
   min_net_rr: 1.1
+  # PERHATIAN: risiko per trade (% equity) untuk ukuran posisi; naik linear ke risiko nyata.
   risk_pct_per_trade: 1.0
+  # Ambang (%) pemuncul peringatan risiko di startup & dashboard bila risk_pct_per_trade >= ini.
   high_risk_warning_pct: 5.0
+  # PERHATIAN: notional order minimum dalam IDR (min 10000); order lebih kecil ditolak below_min_order.
   min_order_idr_override: 25000.0
 
 execution:
+  # Offset harga entry dari best bid dalam tick (0-100); saat post-only dibatasi di bawah best ask.
   entry_bid_offset_ticks: 1
+  # true = maker (TIF MOC, fee murah tapi bisa gagal terisi); false = taker (GTC, cepat tapi fee 2x).
   use_post_only: true
+  # PERHATIAN: batas waktu (detik, 1-600) menunggu entry terisi sebelum reprice atau batal.
   entry_fill_timeout_sec: 15.0
+  # PERHATIAN: maksimum reprice order entry (0-20); tinggi = mengejar harga, order makin banyak.
   max_entry_reprices: 3
+  # Batas kenaikan harga saat reprice (kelipatan ATR); lewat batas ini entry dibatalkan (chase guard).
   chase_guard_atr_multiplier: 1.5
+  # Pilihan: "market" (pasti keluar, slippage besar) | "aggressive_limit" (limit, bisa tak terisi).
   sl_exit_strategy: aggressive_limit
+  # Saat aggressive_limit: harga limit SL digeser turun sebanyak ini tick agar cepat terisi.
   sl_limit_slippage_ticks: 3
+  # PERHATIAN: batas slippage exit sebagai fraksi (0.02 = 2%); harga exit tidak boleh lebih buruk.
   max_exit_slippage_pct: 0.02
+  # Jumlah percobaan ulang saat exit gagal (1-20); tinggi = gigih tapi exit bisa lebih lambat.
   exit_retry_attempts: 3
+  # Jeda (detik, 0.1-30) antar percobaan exit.
   exit_retry_delay_sec: 1.0
   partial_tp:
+    # true = jual sebagian saat target R tercapai (eksposur turun, potensi TP penuh berkurang).
     enabled: false
+    # PERHATIAN: pemicu partial TP dalam kelipatan R (1 R = jarak entry ke SL).
     trigger_r: 1.5
+    # PERHATIAN: persen posisi yang ditutup saat partial TP; harus < 100.
     close_pct: 50.0
   time_stop:
+    # true = posisi ditutup saat batas waktu habis bila gain belum memadai.
     enabled: true
+    # PERHATIAN: batas waktu tahan posisi (menit, maks 1440) sebelum dievaluasi time stop.
     max_minutes: 60.0
+    # Gain minimum (%) agar posisi tidak terkena time stop.
     min_gain_pct: 0.3
   circuit_breaker:
+    # true = pengaman harian aktif (batas rugi harian & jumlah posisi terbuka).
     enabled: true
+    # PERHATIAN: batas rugi realisasi harian (%) -> entry dihentikan sampai ganti hari.
     max_daily_loss_pct: 5.0
+    # PERHATIAN: jumlah posisi terbuka maksimum (1-100); lebih dari ini entry ditolak.
     max_concurrent_positions: 5
 
 storage:
+  # Ukuran maksimum satu file log event (byte, min 65536) sebelum rotasi.
   log_max_bytes: 10485760
+  # Jumlah file log lama yang disimpan setelah rotasi (1-50).
   log_backup_count: 5
+  # Interval snapshot equity ke database (detik, 5-3600).
   equity_snapshot_interval_sec: 60.0
 
 recorder:
+  # true = rekam snapshot ticker ke file JSONL untuk riset offline (menambah I/O disk).
   enabled: false
+  # Interval rekaman ticker (detik, 1-300); kecil = data rapat tapi file cepat besar.
   interval_sec: 5.0
+  # Ukuran maksimum satu file rekaman (MB) sebelum dibuat file baru.
   max_file_mb: 50
 
 ui:
+  # Frekuensi render dashboard (Hz, 0.5-10); terlalu tinggi membebani CPU terminal.
   refresh_hz: 2.0
+  # Jumlah event terakhir yang ditampilkan di dashboard (3-100).
   max_events_shown: 15
+  # Jumlah kandidat pump teratas yang ditampilkan (3-50).
   max_pumps_shown: 12
